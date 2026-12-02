@@ -8,7 +8,7 @@ import { controlView } from './view-controls.ts';
 import { sameProjectData } from '../resources/package-validation.ts';
 import { DEFAULT_DEPTH_VIDEO } from '../cinematography/depth-video.ts';
 import { readScene, type SceneReadOptions } from './read-scene.ts';
-import {importMedia} from '../media/source.ts';
+import {importMedia,mediaBlob} from '../media/source.ts';
 import {defaultSurfaceLayer} from '../media/model.ts';
 import type { AppContext } from '../app-context.ts';
 import { GEOMETRY_ASSET_IDS } from '../assets/creation-mode.ts';
@@ -215,7 +215,7 @@ export function createToolService(ctx: AppContext): ToolService {
             idle(); checkRevision(args.revision);
             const { revision, requestId, ...patch } = args;
             if (patch.action !== 'array') patch.bounds = arrangementBounds(ctx.engine, patch.entityIds as string[]);
-            const result = await execute('director_apply', { revision, requestId, operations: [{ operation: 'arrange', patch }] });
+            const result = await execute('director_apply', { revision, requestId: key, operations: [{ operation: 'arrange', patch }] });
             receipts.set(key, { args: encoded, result }); if (receipts.size > 200) receipts.delete(receipts.keys().next().value!);
             return result;
         }
@@ -233,13 +233,26 @@ export function createToolService(ctx: AppContext): ToolService {
             idle();if(typeof args.requestId!=='string'||!args.requestId||args.requestId.length>200)throw Error('需要唯一 requestId');
             if(args.path!==undefined)throw Error('本机路径导入需要桌面版；网页版请用材质面板导入');
             if(typeof args.data!=='string'||typeof args.name!=='string'||typeof args.mime!=='string'||!args.data.startsWith('data:'+args.mime+';base64,'))throw Error('媒体内容无效');
+            const key='media:'+args.requestId,receipt=receipts.get(key);
+            if(receipt){
+                const saved=JSON.parse(receipt.args) as {resource:string;entityId:unknown;name:string;mime:string;dataLength:number;revision:unknown};
+                if(saved.entityId!==args.entityId||saved.name!==args.name.slice(0,200)||saved.mime!==args.mime||saved.dataLength!==args.data.length||saved.revision!==args.revision)throw Error('requestId 已用于不同操作');
+                const blob=await mediaBlob({data:args.data,mime:args.mime} as any);
+                const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+                const resourceId='media-'+[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
+                if(saved.resource!==resourceId)throw Error('requestId 已用于不同操作');
+                return receipt.result;
+            }
+            checkRevision(args.revision);
+            const preTarget=args.entityId===undefined?undefined:ctx.project.entities.find(e=>e.id===args.entityId);
+            if(args.entityId!==undefined&&(!preTarget||preTarget.locked||preTarget.camera))throw Error('承载对象不存在、被锁定或为摄影机');
             ctx.busy=true;ctx.playing=false;ctx.updateTimeUI();
-            try{const response=await fetch(args.data);const blob=await response.blob();const resource=await importMedia(new File([blob],args.name,{type:args.mime}));
-                const encoded=JSON.stringify({tool:name,resource:resource.id,entityId:args.entityId,name:resource.name,revision:args.revision}),receipt=receipts.get(args.requestId);
-                if(receipt){if(receipt.args!==encoded)throw Error('requestId 已用于不同操作');return receipt.result;}checkRevision(args.revision);
+            try{const blob=await mediaBlob({data:args.data,mime:args.mime} as any);const resource=await importMedia(new File([blob],args.name,{type:args.mime}),args.data);
+                const encoded=JSON.stringify({tool:name,resource:resource.id,entityId:args.entityId,name:resource.name,mime:args.mime,dataLength:args.data.length,revision:args.revision});
+                checkRevision(args.revision);
                 const target=args.entityId===undefined?undefined:ctx.project.entities.find(e=>e.id===args.entityId);if(args.entityId!==undefined&&(!target||target.locked||target.camera))throw Error('承载对象不存在、被锁定或为摄影机');
                 ctx.busy=false;const committed=ctx.change(()=>{ctx.project.media??=[];if(!ctx.project.media.some(r=>r.id===resource.id))ctx.project.media.push(resource);if(target)(target.surface??={layers:[]}).layers.push(defaultSurfaceLayer(resource.id));},false);if(!committed)throw Error('媒体导入未提交，请检查当前对象及参数');
-                const result={revision:currentRevision(),resourceId:resource.id,name:resource.name,width:resource.width,height:resource.height,duration:resource.duration,entityId:target?.id};receipts.set(args.requestId,{args:encoded,result});if(receipts.size>200)receipts.delete(receipts.keys().next().value!);return result;
+                const result={revision:currentRevision(),resourceId:resource.id,name:resource.name,width:resource.width,height:resource.height,duration:resource.duration,entityId:target?.id};receipts.set(key,{args:encoded,result});if(receipts.size>200)receipts.delete(receipts.keys().next().value!);return result;
             }finally{ctx.busy=false;ctx.updateTimeUI();}
         }
         if (name === 'director_help') return toolHelp(args.names as string[] | undefined, { topic: args.topic as string | undefined,
@@ -249,7 +262,7 @@ export function createToolService(ctx: AppContext): ToolService {
             if (args.action === 'read') return { revision: currentRevision(), ...ctx.scenes.readScene(args.sceneId as string | undefined, args) };
             idle();
             if (typeof args.requestId !== 'string' || !args.requestId || args.requestId.length > 200) throw Error('需要唯一 requestId');
-            const encoded = JSON.stringify({ name, args }), receipt = receipts.get(args.requestId);
+            const key = 'scene:' + args.requestId, encoded = JSON.stringify({ name, args }), receipt = receipts.get(key);
             if (receipt) { if (receipt.args !== encoded) throw Error('requestId 已用于不同操作'); return receipt.result; }
             checkRevision(args.revision);
             const context = ctx.scenes.context;
@@ -270,7 +283,7 @@ export function createToolService(ctx: AppContext): ToolService {
                         locations: [{ name: scene.name, action: args.action === 'remove' ? 'removed' : ['new-project', 'create', 'copy', 'continue'].includes(String(args.action)) ? 'added' : 'updated', field: label, start: 0, end: scene.state.duration }] });
                 }
                 const result = { revision: currentRevision(), sceneContext: ctx.scenes.context, scenes: ctx.scenes.list() };
-                receipts.set(args.requestId, { args: encoded, result }); if (receipts.size > 200) receipts.delete(receipts.keys().next().value!); return result;
+                receipts.set(key, { args: encoded, result }); if (receipts.size > 200) receipts.delete(receipts.keys().next().value!); return result;
             } finally { ctx.busy = false; ctx.updateTimeUI(); }
         }
         if (name === 'director_continuity') {
@@ -305,10 +318,10 @@ export function createToolService(ctx: AppContext): ToolService {
         }
         if (name === 'director_apply') {
             if (typeof args.requestId !== 'string' || !args.requestId || args.requestId.length > 200) throw new Error('需要唯一 requestId');
-            const encoded = JSON.stringify(args), receipt = receipts.get(args.requestId);
+            const key = 'apply:' + args.requestId, encoded = JSON.stringify(args), receipt = receipts.get(key);
             if (receipt) { if (receipt.args !== encoded) throw new Error('requestId 已用于不同操作'); return receipt.result; }
             const requests = args.requests as { revision: number; requestId: string; operations: EditOperation[] }[] | undefined;
-            if (requests?.some(request => receipts.has(request.requestId))) throw Error('合批包含已提交的 requestId，请分别查询或重试原请求');
+            if (requests?.some(request => receipts.has('apply:' + request.requestId))) throw Error('合批包含已提交的 requestId，请分别查询或重试原请求');
             checkRevision(args.revision);
             const savedPreview = typeof args.previewId === 'string' ? previews.get(args.previewId) : undefined;
             if (args.previewId && (!savedPreview || savedPreview.revision !== args.revision)) throw Error('预检已失效，请按当前工程重新预检完整 operations');
@@ -336,8 +349,8 @@ export function createToolService(ctx: AppContext): ToolService {
                 const result = { revision: currentRevision(), preview: Boolean(args.preview), committed: !args.preview, summary, ...(requests ? { batchRequestIds: requests.map(request => request.requestId) } : {}), ...(previewId ? { previewId } : {}), ...(changeId ? { changeId } : {}),
                     message: args.preview ? '预检通过，尚未写入。使用 previewId 提交。' : '已提交。' };
                 if (!args.preview) {
-                    for (const request of requests ?? []) receipts.set(request.requestId, { args: JSON.stringify(request), result });
-                    receipts.set(args.requestId, { args: encoded, result });
+                    for (const request of requests ?? []) receipts.set('apply:' + request.requestId, { args: JSON.stringify(request), result });
+                    receipts.set(key, { args: encoded, result });
                     while (receipts.size > 200) receipts.delete(receipts.keys().next().value!);
                 }
                 return result;

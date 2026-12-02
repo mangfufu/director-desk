@@ -44,6 +44,23 @@ test('operation help batches only requested examples with a shared version', asy
     }
 });
 
+test('operation help reflects runtime BUILTIN_SKILL updates instead of staying stale at module load', async t => {
+    const { BUILTIN_SKILL } = await import('../src/automation/skill.ts');
+    const original = structuredClone(BUILTIN_SKILL);
+    t.after(() => { Object.assign(BUILTIN_SKILL, original); });
+    const service = createToolService({} as AppContext);
+    const updated = structuredClone(original);
+    updated.version = 'content:runtime-test-v2';
+    updated.releaseVersion = '9.9.9';
+    updated.references['references/operations.md'] = updated.references['references/operations.md'].replace('## motion\n', '## motion\nRUNTIME_UPDATED_MARKER\n');
+    Object.assign(BUILTIN_SKILL, updated);
+    const result = await service.call('director_help', { operations: ['motion'] });
+    assert.equal(result.ok, true, result.error ?? 'updated operation help failed');
+    assert.equal(result.data.guide.version, 'content:runtime-test-v2');
+    assert.equal(result.data.guide.releaseVersion, '9.9.9');
+    assert.match(result.data.guide.instructions, /RUNTIME_UPDATED_MARKER/);
+});
+
 test('every published operation example can be passed directly to its tool schema', () => {
     const instructions = readBuiltinSkill(undefined, 'references/operations.md').instructions!;
     const examples = [...instructions.matchAll(/\x60(director_[a-z_]+)\((\{[^\n]*?\})\)\x60/g)];

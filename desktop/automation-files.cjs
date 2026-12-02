@@ -1,7 +1,9 @@
 const fs = require('node:fs/promises');
+const { constants: fsConstants } = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { readModelFiles } = require('./model-files.ts');
+const UNSUPPORTED_HARDLINK = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV']);
 const allowed = new Set(['.director', '.staging', '.txt', '.mp4', '.webm', '.png', '.zip', '.json', '.csv', '.svg', '.xml', '.html']);
 function safeName(value) {
     if (typeof value !== 'string' || !value || value.length > 180 || /[<>:"/\\|?*\x00-\x1f]/.test(value)
@@ -69,7 +71,14 @@ function createAutomationFiles({ ready, locations }) {
                 try {
                     await item.handle.sync(); await item.handle.close();
                     if (item.overwrite) await fs.rename(item.temporary, item.destination);
-                    else { await fs.link(item.temporary, item.destination); await fs.unlink(item.temporary); }
+                    else {
+                        try { await fs.link(item.temporary, item.destination); }
+                        catch (error) {
+                            if (!UNSUPPORTED_HARDLINK.has(error?.code)) throw error;
+                            await fs.copyFile(item.temporary, item.destination, fsConstants.COPYFILE_EXCL);
+                        }
+                        await fs.unlink(item.temporary);
+                    }
                     writes.delete(data.id);
                     return { saved: true, path: item.destination, filename: path.basename(item.destination) };
                 } catch (error) { await discard(data.id); throw error; }

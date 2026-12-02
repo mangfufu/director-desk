@@ -10,7 +10,7 @@ export async function mediaBlob(resource: MediaResource) {
     }
     return new Blob(chunks,{type:resource.mime});
 }
-export async function importMedia(file: File): Promise<MediaResource> {
+export async function importMedia(file: File, existingDataUrl?: string): Promise<MediaResource> {
     if(!['image/png','image/jpeg','image/webp','video/mp4','video/webm'].includes(file.type))throw Error('支持 PNG、JPEG、WebP、MP4、WebM');
     if(file.size>512*1024*1024)throw Error('单个媒体请小于 512 MB；建议先裁剪视频');
     let width=0,height=0,duration=0;
@@ -23,6 +23,6 @@ export async function importMedia(file: File): Promise<MediaResource> {
     if(width>16384||height>16384||!width||!height)throw Error('媒体尺寸无效或超过 16384 像素');
     const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
     const id='media-'+[...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
-    const data=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(r.error);r.readAsDataURL(file);});
+    const data=existingDataUrl??await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(r.error);r.readAsDataURL(file);});
     return {id,name:file.name.slice(0,200),mime:file.type,data,width,height,duration};
 }

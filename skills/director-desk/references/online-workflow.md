@@ -1,5 +1,7 @@
 # 导演台核心操作
 
+进行分镜调度或撰写提示词前，先读 [导演身份与视听摄影](director-craft.md)（`director_skill({path:"references/director-craft.md"})` 或 `director_help({topic:"directing"})`）建立导演与摄影思维。
+
 默认编辑当前工程的当前戏段。用户要求新建、复制或接拍时另建。普通编辑直接提交，格式未知时可预检。
 
 ## 查询与编辑
@@ -15,10 +17,11 @@
 
 ## 按需帮助
 
-`director_help({operations:["path","motion"]})` 一次取所需示例。完整专题用 `topic` 或对应附件。要核对工具参数用 `names`（1–3 项），可加 `full:true`。`operations`、`topic`、`names` 分开使用。
+`director_help({operations:["path","motion"]})` 一次取所需示例。完整专题用 `topic` 或 `director_skill({path:"references/..."})`。要核对工具参数用 `names`（1–3 项），可加 `full:true`。`operations`、`topic`、`names` 分开使用。
 
 | topic | path／离线说明 |
 | --- | --- |
+| directing | [导演身份与视听摄影](director-craft.md) |
 | editing | [对象、动作、编组与接拍](editing.md) |
 | camera | [镜头与灯光](camera.md) |
 | production | [两种提示词的写作与保存](prompt-writing.md) |

@@ -3,6 +3,7 @@ const {ipcMain,dialog,app,utilityProcess}=require('electron');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {createExtensionStore}=require('./store.cjs');
+const {performExtensionFetch}=require('./fetch.cjs');
 function attachExtensions(window){
     const store=createExtensionStore(app.getPath('userData')),workers=new Map(),editorCalls=new Map();
     const trusted=e=>e.sender===window.webContents&&e.senderFrame?.url==='director://app/';
@@ -47,8 +48,7 @@ function attachExtensions(window){
         }
         if(args.action==='fetch'){
             const info=await store.info(args.id);if(!info.enabled||!info.permissions.includes('network'))throw Error('插件未声明网络能力');
-            const url=new URL(args.url);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('网络地址无效');
-            const response=await fetch(url,{...args.options,signal:AbortSignal.timeout(30000)});return {status:response.status,headers:Object.fromEntries(response.headers),body:Array.from(new Uint8Array(await response.arrayBuffer()))};
+            return performExtensionFetch(args.url,args.options);
         }
         throw Error('未知插件操作');
     }

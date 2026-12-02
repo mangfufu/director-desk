@@ -54,3 +54,19 @@ test('model imports pack referenced material files without importing unrelated d
     await fs.writeFile(path.join(directory, 'escape.obj'), 'mtllib ../private.mtl\nv 0 0 0\n');
     await assert.rejects(call('read', { kind: 'model', path: path.join(directory, 'escape.obj') }));
 });
+test('non-overwrite commit falls back to exclusive copy when hard links are unsupported and still preserves EEXIST', async t => {
+    const { call, directory } = await fixture(t);
+    const originalLink = fs.link;
+    fs.link = async () => { throw Object.assign(Error('unsupported'), { code: 'ENOTSUP' }); };
+    t.after(() => { fs.link = originalLink; });
+    const ok = await call('write-begin', { kind: 'prompt', name: 'exfat.txt' });
+    await call('write-chunk', { id: ok.id, bytes: Buffer.from('hello exfat') });
+    assert.equal((await call('write-close', { id: ok.id })).saved, true);
+    assert.equal(await fs.readFile(ok.path, 'utf8'), 'hello exfat');
+    assert.deepEqual(await fs.readdir(directory), ['exfat.txt']);
+    const raced = await call('write-begin', { kind: 'prompt', name: 'raced.txt' });
+    await call('write-chunk', { id: raced.id, bytes: Buffer.from('new') });
+    await fs.writeFile(raced.path, 'existing');
+    await assert.rejects(call('write-close', { id: raced.id }), { code: 'EEXIST' });
+    assert.equal(await fs.readFile(raced.path, 'utf8'), 'existing');
+});

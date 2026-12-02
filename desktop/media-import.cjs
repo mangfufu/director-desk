@@ -1,5 +1,9 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { constants: bufferConstants } = require('node:buffer');
+
+// Base64 data URLs cannot exceed V8's maximum string length (~512 MiB chars => ~384 MiB raw bytes).
+const MAX_MEDIA_BYTES = Math.min(512 * 1024 * 1024, Math.floor((bufferConstants.MAX_STRING_LENGTH - 128) / 4) * 3);
 
 /** Read only the explicitly requested local media; no URL fetching or directory scanning. */
 async function prepareMediaImport(args) {
@@ -10,11 +14,11 @@ async function prepareMediaImport(args) {
     const file = await fs.open(args.path, 'r');
     try {
         const stat = await file.stat();
-        if (!stat.isFile() || !stat.size || stat.size > 512 * 1024 * 1024) throw Error('媒体必须是 512 MB 以内的普通文件');
+        if (!stat.isFile() || !stat.size || stat.size > MAX_MEDIA_BYTES) throw Error(`媒体必须是 ${Math.floor(MAX_MEDIA_BYTES / (1024 * 1024))} MB 以内的普通文件`);
         const bytes = await file.readFile();
-        if (bytes.length > 512 * 1024 * 1024) throw Error('媒体文件在读取期间超出大小限制');
+        if (bytes.length > MAX_MEDIA_BYTES) throw Error('媒体文件在读取期间超出大小限制');
         const { path: _path, ...rest } = args;
         return { ...rest, name: path.basename(args.path), mime, data: `data:${mime};base64,${bytes.toString('base64')}` };
     } finally { await file.close(); }
 }
-module.exports = { prepareMediaImport };
+module.exports = { prepareMediaImport, MAX_MEDIA_BYTES };

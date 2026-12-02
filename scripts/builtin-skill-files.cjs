@@ -2,6 +2,7 @@
 const referenceFiles = [
     'references/online-workflow.md',
     'references/operations.md',
+    'references/director-craft.md',
     'references/prompt-writing.md',
     'references/camera.md',
     'references/media.md',

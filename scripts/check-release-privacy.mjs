@@ -86,7 +86,7 @@ if (!embeddedMotion) failures.push({ file: 'dist', rule: 'missing-builtin-motion
 // Desktop entry code is copied separately; apply the same content checks before staging it.
 const extraFiles = ['desktop/main.cjs', 'desktop/preload.cjs', 'desktop/integration.cjs', 'desktop/media-import.cjs', 'desktop/ai-host.cjs', 'desktop/ai-conversation.cjs', 'desktop/conversation-store.cjs', 'desktop/ai-call-batches.cjs', 'desktop/providers.cjs', 'desktop/model-limits.cjs', 'desktop/director-prompt.cjs', 'desktop/mcp-server.cjs', 'desktop/mcp-config.cjs', 'desktop/mcp-host.cjs', ...publicSkillFiles.map(file => 'skills/director-desk/' + file)];
 extraFiles.push('desktop/automation-files.cjs', 'desktop/model-files.ts', 'desktop/file-host.cjs', 'desktop/files.cjs', 'desktop/update-config.cjs', 'desktop/update-host.cjs', 'desktop/updates.cjs');
-extraFiles.push('desktop/extensions.cjs','desktop/extensions/host.cjs','desktop/extensions/store.cjs','desktop/extensions/worker.cjs');
+extraFiles.push('desktop/extensions.cjs','desktop/extensions/host.cjs','desktop/extensions/fetch.cjs','desktop/extensions/store.cjs','desktop/extensions/worker.cjs');
 extraFiles.push('desktop/mcp-connection.cjs', 'desktop/mcp-stdio.cjs');
 extraFiles.push('desktop/language.cjs','desktop/blender-import/host.cjs','desktop/blender-import/discovery.cjs','desktop/blender-import/export-scene.py','desktop/blender-import/materials.py');
 if(process.argv.includes('--desktop'))extraFiles.push('.audit/desktop-app/desktop/blender-import/export-scene.py');
