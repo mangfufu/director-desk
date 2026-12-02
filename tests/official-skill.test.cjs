@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const builtin = require('../src/automation/builtin-skill.json');
+const builtin = require('../src/automation/builtin-skill-current.json');
 const { createOfficialSkill, OFFICIAL_SKILL_URL } = require('../desktop/skills/official.cjs');
 const { contentVersion, validateOfficialSkill } = require('../desktop/skills/official-package.cjs');
 const { createSkillStore } = require('../desktop/skills/store.cjs');
@@ -77,6 +77,24 @@ test('checks reject corrupt/incompatible packages, do not downgrade, and recover
     await updater.install(); assert.equal((await updater.current()).releaseVersion, future(10));
     response = new Response(JSON.stringify(edition(future(2)))); assert.equal((await updater.check()).status, 'current');
     assert.equal((await updater.current()).releaseVersion, future(10));
+}));
+
+test('a compatible skill update can add a Markdown guide and still requires the original guides', () => temporary(async directory => {
+    const next = edition(future(1));
+    next.references['references/new-guide.md'] = 'A new director guide.';
+    next.version = contentVersion(next);
+    const missing = structuredClone(next);
+    delete missing.references['references/prompt-writing.md'];
+    missing.version = contentVersion(missing);
+    let downloaded = missing;
+    const updater = createOfficialSkill({ directory, builtin, fetcher: async () => new Response(JSON.stringify(downloaded)) });
+    assert.equal((await updater.check()).status, 'error');
+    assert.equal((await updater.current()).version, builtin.version);
+    downloaded = next;
+    assert.equal((await updater.check()).status, 'available');
+    await updater.install();
+    const store = createSkillStore({ directory, builtin, getBuiltin: updater.current });
+    assert.equal((await store.tool({ path: 'references/new-guide.md' })).instructions, next.references['references/new-guide.md']);
 }));
 
 test('unreadable cache and failed writes keep a usable bundled skill', () => temporary(async directory => {

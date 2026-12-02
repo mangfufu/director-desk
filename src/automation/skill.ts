@@ -1,4 +1,4 @@
-import skill from './builtin-skill.json' with { type: 'json' };
+import skill from './builtin-skill-current.json' with { type: 'json' };
 
 export const BUILTIN_SKILL = skill;
 /** The caller only supplies a version whose instructions are still in its context. */

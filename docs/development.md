@@ -97,9 +97,9 @@ WSLg 手动拖动诊断记录到鼠标按下／松开使用 `pointerId=1`，中�
 人物曲面由 `src/assets/human-surfaces.ts` 的平滑截面生成；骨架与接拍节点路径保持兼容。手工动作通过 `src/animation/authored-curve.ts` 的五次 Hermite 曲线匹配关键帧速度与加速度。衔接期间继续求值前一个动作，不能改成定格姿态后再混合。`tests/human-motion-quality.test.ts` 检查曲线与实际骨骼速度、衔接边界、轮廓法线及模型成本；`node scripts/verify-human-motion-playback.mjs` 逐帧检查 23 个动作并生成完整 60fps 播放视频，输出保存在非发布目录。
 ## 官方 Skill 独立更新
 
-AI → 技能中的“检查技能更新”和“更新技能”独立于软件更新。官方源为本仓库 main 分支的 `src/automation/builtin-skill.json`；本机更新保存在用户配置目录的 `skills/official.json`，不覆盖自定义技能、工程或对话。MCP、内置助手及渲染端帮助共用生效版本；保留会话在下一次任务读取新版核心说明，同版不重复注入。
+AI → 技能中的“检查技能更新”和“更新技能”独立于软件更新。0.5.6.1 起读取 main 分支的 `src/automation/builtin-skill-current.json`。原地址 `src/automation/builtin-skill.json` 为 0.5.6 提供兼容包，其中完整导演指南附在提示词说明内。本机更新保存在用户配置目录的 `skills/official.json`，不覆盖自定义技能、工程或对话。MCP、内置助手及渲染端帮助共用生效版本；保留会话在下一次任务读取新版核心说明，同版不重复注入。
 
-发布技能说明修改时，提高 `skills/director-desk/version.json` 的版本，运行 `node scripts/build-offline-skill.mjs`，将说明、版本文件及生成的 JSON 一起提交。未发布的同一批修改可沿用版本，已发布版本不可换内容。`releaseVersion` 按数字比较，`version` 为说明与契约的内容散列；`contractVersion` 匹配才允许独立安装。工具契约变化需要随软件更新，不把不兼容说明安装给旧客户端。
+发布技能说明修改时，提高 `skills/director-desk/version.json` 的版本，运行 `node scripts/build-offline-skill.mjs`，将说明、版本文件及生成的 JSON 一起提交。未发布的同一批修改可沿用版本，已发布版本不可换内容。`releaseVersion` 按数字比较，`version` 为说明与契约的内容散列。工具契约匹配时可以独立安装并增加 Markdown 附件；工具契约变化随软件更新。兼容包仅在能够沿用 0.5.6 工具契约时生成。
 
 客户端只下载经过校验的说明 JSON，不下载脚本。校验失败、断网或写入失败保留现有版本；重启选用兼容的新版本，损坏副本回退内置版本。已安装在外部 Agent 目录的离线技能不会被自动覆盖。
 

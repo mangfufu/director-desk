@@ -3,16 +3,22 @@ const path = require('node:path');
 const { compareReleaseVersions } = require('../release-version.cjs');
 const { validateOfficialSkill } = require('./official-package.cjs');
 
-const OFFICIAL_SKILL_URL = 'https://raw.githubusercontent.com/mangfufu/director-desk/main/src/automation/builtin-skill.json';
+const OFFICIAL_SKILL_URL = 'https://raw.githubusercontent.com/mangfufu/director-desk/main/src/automation/builtin-skill-current.json';
 const MAX_BYTES = 2 * 1024 * 1024;
 function createOfficialSkill({ directory, builtin, fetcher = (...args) => fetch(...args), onChange = () => {} }) {
     const file = path.join(directory, 'skills', 'official.json');
     let active = builtin, candidate = null, checking = null, installing = null, status = 'unchecked', error;
     const newer = (a, b) => compareReleaseVersions(a.releaseVersion, b.releaseVersion) > 0;
     const compatible = data => data.contractVersion === builtin.contractVersion;
+    const requiredFiles = Object.keys(builtin.references);
+    function readPackage(text) {
+        const data = validateOfficialSkill(JSON.parse(text));
+        if (compatible(data) && requiredFiles.some(file => !Object.hasOwn(data.references, file))) throw Error('官方技能包缺少内置附件');
+        return data;
+    }
     const ready = fs.readFile(file, 'utf8').then(text => {
         if (Buffer.byteLength(text) > MAX_BYTES) throw Error('官方技能包过大');
-        const saved = validateOfficialSkill(JSON.parse(text));
+        const saved = readPackage(text);
         if (compatible(saved) && newer(saved, builtin)) active = saved;
         else if (!compatible(saved) && newer(saved, builtin)) { status = 'incompatible'; candidate = saved; }
     }).catch(cause => {
@@ -35,7 +41,7 @@ function createOfficialSkill({ directory, builtin, fetcher = (...args) => fetch(
                     length += chunk.length; if (length > MAX_BYTES) throw Error('官方技能包过大');
                     chunks.push(Buffer.from(chunk));
                 }
-                const downloaded = validateOfficialSkill(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+                const downloaded = readPackage(Buffer.concat(chunks).toString('utf8'));
                 if (!newer(downloaded, active)) {
                     if (compareReleaseVersions(downloaded.releaseVersion, active.releaseVersion) === 0 && downloaded.version !== active.version) throw Error('同一技能版本的内容不一致');
                     status = 'current';

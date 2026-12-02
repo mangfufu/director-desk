@@ -15,7 +15,7 @@ await fs.writeFile(path.join(source, 'references/guide.md'), '附件内容：先
 const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
 const { contentVersion } = createRequire(import.meta.url)('../desktop/skills/official-package.cjs');
 const { OFFICIAL_SKILL_URL } = createRequire(import.meta.url)('../desktop/skills/official.cjs');
-const updated = JSON.parse(await fs.readFile('src/automation/builtin-skill.json', 'utf8'));
+const updated = JSON.parse(await fs.readFile('src/automation/builtin-skill-current.json', 'utf8'));
 updated.releaseVersion = '99.0.0';
 updated.references['references/online-workflow.md'] += '\nOFFICIAL_UPDATE_DESKTOP_FIXTURE';
 updated.instructions = updated.references['references/online-workflow.md'];
